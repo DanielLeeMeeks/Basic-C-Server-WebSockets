@@ -1,0 +1,177 @@
+<html>
+	<head>
+		<title>Controller</title>
+		
+		<style>
+			body{margin:0;padding:0;}
+			#holder{width:100vw;height:100vh;}
+			#chat{width:100vw;height:80vh;}
+			
+			#controller{margin-left:2vw;margin-bottom:15px;padding:0.5vw;width:95vw;background-color:green;position:fixed;bottom:0;}
+			#chatbar{width:100%;font-size:30px;}
+			#sendBtn{width:100%;height:50px;margin-top:15px;}
+			
+			.chatItem{height: fit-content;width:100%;margin:2.5px;color:white;clear:both;}
+			.nameHolder{width:10%;background-color:black;font-weight:bold;float:left;padding:5px;}
+			.chatHolder{width:85%;background-color:grey;float:left;padding:5px;}
+		</style>
+		
+	</head>
+
+	<body>
+		<div id="holder">
+			<h1>Simple Chat</h1>
+			<div id="chat">
+					<div class="chatItem"><div class="nameHolder">[SERVER]</div> <div class="chatHolder">Welcome to chat.  Send a message.</div><br style="clear:both;" /></div>
+					<div class="chatItem"><div class="nameHolder">[SERVER]</div> <div class="chatHolder">Welcome to chat.  Send a message. Welcome to chat.  Send a message. Welcome to chat.  Send a message. Welcome to chat.  Send a message. Welcome to chat.  Send a message. Welcome to chat.  Send a message. Welcome to chat.  Send a message. Welcome to chat.  Send a message. Welcome to chat.  Send a message. Welcome to chat.  Send a message. </div><br style="clear:both;" /></div>
+					<div class="chatItem"><div class="nameHolder">[SERVER]</div> <div class="chatHolder">Welcome to chat.  Send a message.</div><br style="clear:both;" /></div>
+			</div>
+			<div id="controller">
+				<input type="text" id="chatBar"/><br />
+				<input id="sendBtn" type="button" value="Send" onclick="OnSendPressed()" disabled />
+				<input id="nameBtn" type="button" value="Change Name" onclick="OnNameChangePressed()" disabled />
+				<input type="color" id="backgroundColor" name="backgroundColor" value="#000000" />
+				<input id="colorBtn" type="button" value="Change Background Color" onclick="OnColorChangePressed()" disabled />
+			</div>
+		</div>
+	</body>
+
+	<script>
+		let ws;
+		const userId = crypto.randomUUID(); 
+
+		function init()
+		{
+			console.log("Hello world!");
+			
+			document.getElementById("chat").innerHTML = FormatChat("Loading...", "[LOCAL]");
+			
+			ws = new WebSocket("@replaceIp@/ws");
+			
+			ws.onopen = () =>
+			{
+				console.log("Connected to server");
+				sendMessage("/id " + userId);
+				
+				document.getElementById("chat").innerHTML = FormatChat("Connect to chat...", "[LOCAL]");
+				document.getElementById("sendBtn").disabled = false;
+				document.getElementById("nameBtn").disabled = false;
+				document.getElementById("colorBtn").disabled = false;
+			};
+			
+			ws.onmessage = (event) =>
+			{
+				console.log(event.data);
+				getMessage(event.data);
+			};
+			
+			ws.onclose = () =>
+			{
+				AddChatMessage(FormatChat("Connection to the server was closed.", "[LOCAL]"));
+				document.getElementById("sendBtn").disabled = true;
+				document.getElementById("nameBtn").disabled = true;
+				document.getElementById("colorBtn").disabled = true;
+			};
+		}
+
+
+///////////////////
+// SEND MESSAGES //
+///////////////////
+		function OnSendPressed()
+		{
+			sendMessage("/chat " + userId + " " + document.getElementById("chatBar").value);
+			document.getElementById("chatBar").value = "";
+		}
+
+		function sendMessage(msg)
+		{
+			if (msg && ws.readyState === WebSocket.OPEN)
+			{
+				ws.send(msg);
+			}
+		}
+
+
+//////////////////
+// GET MESSAGES //
+//////////////////
+		function getMessage(msg)
+		{
+			console.log("MSG: " + msg);
+			try
+			{
+				jsonObject = JSON.parse(msg);
+				
+				if (jsonObject["type"] == "chat")
+				{
+					OnChat(jsonObject);
+				}
+				else if (jsonObject["type"] == "color")
+				{
+					OnColorChange(jsonObject);
+				}
+				else
+				{
+					OnChat(jsonObject);
+				}
+			}
+			catch(error)
+			{
+				//console.error("An error occurred phasing message: " + error.message);
+				console.log("An error occurred phasing message: " + error.message);
+			}
+		}
+
+		function OnChat(jsonObject)
+		{
+			html = FormatChat(jsonObject["message"], jsonObject["sender"]);
+			AddChatMessage(html);
+		}
+
+		function AddChatMessage(html)
+		{
+			document.getElementById("chat").innerHTML = document.getElementById("chat").innerHTML + html;
+		}
+
+
+///////////////////
+// OTHER ACTIONS //
+///////////////////
+		function OnNameChangePressed()
+		{
+			sendMessage("/setname " + userId + " " + document.getElementById("chatBar").value);
+			document.getElementById("chatBar").value = "";
+		}
+
+
+//////////////////
+// COLOR CHANGE //
+//////////////////
+		function OnColorChange(jsonObject)
+		{
+			document.body.style.backgroundColor = jsonObject["message"];
+			html = FormatChat(jsonObject["sender"] + " changed everyone's background color.", jsonObject["sender"]);
+			AddChatMessage(html);
+		}
+
+		function OnColorChangePressed()
+		{
+			sendMessage("/color " + userId + " " + document.getElementById("backgroundColor").value);
+		}
+
+//////////////////////
+// Format / Helpers //
+//////////////////////
+		function FormatChat(message, sender)
+		{
+			return "<div class=\"chatItem\"><div class=\"nameHolder\">[" + sender + "]</div> <div class=\"chatHolder\">" + message + "</div><br style=\"clear:both;\" /></div>";
+		}
+
+
+
+		window.onload = init;
+
+	</script>
+
+</html>
